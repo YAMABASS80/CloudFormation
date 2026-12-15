@@ -73,6 +73,33 @@ Resources:
       Tags:
       - Key: Name
         Value: !Sub ${VpcName}-Private-Subnet2
+  PublicSubnet3:
+    Type: AWS::EC2::Subnet
+    Properties:
+      CidrBlock: !Select
+        - 4
+        - !Cidr [ !GetAtt 'Vpc.CidrBlock', 16, 8 ]
+      VpcId: !Ref Vpc
+      AvailabilityZone: !Select
+      - 2
+      - Fn::GetAZs: !Ref 'AWS::Region'
+      MapPublicIpOnLaunch: true
+      Tags:
+      - Key: Name
+        Value: !Sub ${VpcName}-Public-Subnet3
+  PrivateSubnet3:
+    Type: AWS::EC2::Subnet
+    Properties:
+      CidrBlock: !Select
+        - 5
+        - !Cidr [ !GetAtt 'Vpc.CidrBlock', 16, 8 ]
+      VpcId: !Ref Vpc
+      AvailabilityZone: !Select
+      - 2
+      - Fn::GetAZs: !Ref 'AWS::Region'
+      Tags:
+      - Key: Name
+        Value: !Sub ${VpcName}-Private-Subnet3
   Igw:
     Type: AWS::EC2::InternetGateway
     Properties:
@@ -107,6 +134,11 @@ Resources:
     Properties:
       RouteTableId: !Ref PublicSubnetRT
       SubnetId: !Ref PublicSubnet2
+  PublicSubnetRTAssociationToPublicSubnet3:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties:
+      RouteTableId: !Ref PublicSubnetRT
+      SubnetId: !Ref PublicSubnet3
   PrivateSubnetRT1:
     Type: AWS::EC2::RouteTable
     Properties:
@@ -121,6 +153,13 @@ Resources:
       Tags:
       - Key: Name
         Value: !Sub ${VpcName}-Private-SubnetRT2
+  PrivateSubnetRT3:
+    Type: AWS::EC2::RouteTable
+    Properties:
+      VpcId: !Ref Vpc
+      Tags:
+      - Key: Name
+        Value: !Sub ${VpcName}-Private-SubnetRT3
   VpcEndPoint:
     Type: AWS::EC2::VPCEndpoint
     Properties:
@@ -129,6 +168,7 @@ Resources:
       RouteTableIds:
       - !Ref PrivateSubnetRT1
       - !Ref PrivateSubnetRT2
+      - !Ref PrivateSubnetRT3
     DependsOn: [ Vpc ]
   PrivateSubnetRT1AssociationToPrivateSubnet1:
     Type: AWS::EC2::SubnetRouteTableAssociation
@@ -140,10 +180,18 @@ Resources:
     Properties:
       RouteTableId: !Ref PrivateSubnetRT2
       SubnetId: !Ref PrivateSubnet2
+  PrivateSubnetRT3AssociationToPrivateSubnet3:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties:
+      RouteTableId: !Ref PrivateSubnetRT3
+      SubnetId: !Ref PrivateSubnet3
   NatEip1:
     Type: AWS::EC2::EIP
     Properties: {}
   NatEip2:
+    Type: AWS::EC2::EIP
+    Properties: {}
+  NatEip3:
     Type: AWS::EC2::EIP
     Properties: {}
   NatGw1:
@@ -170,6 +218,18 @@ Resources:
       - Key: Name
         Value: !Sub ${VpcName}-NATGW2
     DependsOn: [ IgwAttachement ]
+  NatGw3:
+    Type: AWS::EC2::NatGateway
+    Properties:
+      SubnetId: !Ref PublicSubnet3
+      AllocationId:
+        Fn::GetAtt:
+        - NatEip3
+        - AllocationId
+      Tags:
+      - Key: Name
+        Value: !Sub ${VpcName}-NATGW3
+    DependsOn: [ IgwAttachement ]
   PrivateSubnet1ToInternetRoute:
     Type: AWS::EC2::Route
     Properties:
@@ -181,6 +241,12 @@ Resources:
     Properties:
       RouteTableId: !Ref PrivateSubnetRT2
       NatGatewayId: !Ref NatGw2
+      DestinationCidrBlock: 0.0.0.0/0
+  PrivateSubnet3ToInternetRoute:
+    Type: AWS::EC2::Route
+    Properties:
+      RouteTableId: !Ref PrivateSubnetRT3
+      NatGatewayId: !Ref NatGw3
       DestinationCidrBlock: 0.0.0.0/0
 Outputs:
   VpcCidr:
@@ -203,6 +269,11 @@ Outputs:
     Value: !Ref PrivateSubnet2
     Export:
       Name: !Sub ${VpcName}-Private-Subnet2
+  PrivateSubnet3:
+    Description: Private Subnet 3 Id
+    Value: !Ref PrivateSubnet3
+    Export:
+      Name: !Sub ${VpcName}-Private-Subnet3
   PublicSubnet1:
     Description: Public Subnet 1 Id
     Value: !Ref PublicSubnet1
@@ -213,6 +284,11 @@ Outputs:
     Value: !Ref PublicSubnet2
     Export:
       Name: !Sub ${VpcName}-Public-Subnet2
+  PublicSubnet3:
+    Description: Public Subnet 3 Id
+    Value: !Ref PublicSubnet3
+    Export:
+      Name: !Sub ${VpcName}-Public-Subnet3
   PublicSubnetRT:
     Description: Public Subnet Route Table
     Value: !Ref PublicSubnetRT
@@ -228,3 +304,8 @@ Outputs:
     Value: !Ref PrivateSubnetRT2
     Export:
       Name: !Sub ${VpcName}-Private-Subnet-RT2
+  PrivateSubnetRT3:
+    Description: Private Subnet Route Table 3
+    Value: !Ref PrivateSubnetRT3
+    Export:
+      Name: !Sub ${VpcName}-Private-Subnet-RT3
